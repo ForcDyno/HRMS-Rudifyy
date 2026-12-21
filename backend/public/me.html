@@ -1,0 +1,151 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ui.css">
+<style>.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.cal-leg{display:flex;flex-wrap:wrap;gap:10px 16px;margin:4px 0 12px;font-size:12.5px;color:var(--muted)}
+.cal-leg span{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.cal-leg i{display:inline-block;width:13px;height:13px;border-radius:4px;border:1px solid transparent}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin:10px 0 16px}
+.cal .h{font-size:12px;color:var(--muted);text-align:center;font-weight:700;padding-bottom:4px}
+.cal .d{position:relative;border:1.5px solid var(--line);border-radius:11px;padding:7px 5px;min-height:58px;text-align:center;font-size:13.5px;background:#fff;transition:transform .1s}
+.cal .d b{display:block;font-size:14.5px;line-height:1.2}
+.cal .d small{display:block;font-size:10.5px;line-height:1.25;margin-top:3px;font-weight:600;word-break:break-word}
+.cal .d .dot{position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:#d97706}
+.cal .d.today{box-shadow:0 0 0 2px var(--ink)}
+.cal .d.s-present{background:#daf4e4;border-color:#68c28b;color:#155d32}
+.cal .d.s-wfh{background:#d8f1fa;border-color:#5bb8d9;color:#095a78}
+.cal .d.s-field{background:#e0e7ff;border-color:#7b93eb;color:#273a8a}
+.cal .d.s-leave{background:#fff0cc;border-color:#e4b448;color:#7c5106}
+.cal .d.s-absent{background:#fde0dd;border-color:#ea867d;color:#9a241e}
+.cal .d.s-holiday{background:#ece6fa;border-color:#b49be8;color:#523699}
+.cal .d.s-off{background:#e8edf3;border-color:#c8d3df;color:#546275}
+.cal .d.s-pending{background:#eef8fc;border-color:var(--brand);color:#08516b}
+.cal .d.s-future,.cal .d.s-na{background:#f9fbfd;border-color:#e6ecf2;color:#9aa5b4}
+.rowf{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}.rowf label{font-size:13px;font-weight:600;color:var(--muted)}.rowf input,.rowf select{display:block;margin-top:5px}
+.rowf .grow{flex:1;min-width:min(100%,200px)}.rowf .grow input{width:100%}
+.card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.card-head h3{margin:0}
+.card-head a,.card-head button.link{background:none;border:0;box-shadow:none;padding:0;margin:0;color:var(--brand);font-size:13.5px;font-weight:600;text-decoration:none;cursor:pointer}
+.card-head button.link:hover{transform:none;text-decoration:underline;background:none}
+.ann-body{color:var(--muted);font-size:13px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-width:640px){.cal{gap:3px}.cal .d{min-height:44px;padding:4px 2px;font-size:12px}.cal .d b{font-size:13px}.cal .d small{font-size:9px}.rowf label,.rowf input,.rowf select,.rowf button{width:100%;margin-right:0}}</style></head><body>
+<div class="pills" id="tabs"></div>
+<div id="v"></div>
+<script>
+const T=localStorage.t||'',$=i=>document.getElementById(i),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+if(!T)location.href='/';
+const api=(p,o={})=>fetch('/api'+p,{...o,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T}}).then(async r=>{try{return await r.json()}catch(e){return{error:'Unexpected reply from the server ('+r.status+'). Please restart the backend.'}}}).catch(()=>({error:'Could not reach the server'}));
+const mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fd=s=>{const d=new Date(s+'T00:00:00');return d.getDate()+' '+mon[d.getMonth()]+' '+d.getFullYear()+', '+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]};
+const tm=s=>s?new Date(s).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}):'-';
+const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+const TABS=[['dash','Dashboard'],['att','Attendance'],['lv','Leaves'],['wfh','Work from home'],['hol','Holidays'],['pay','Payslips']];
+const isEmp=(()=>{try{return JSON.parse(atob(T.split('.')[1])).role==='employee'}catch(e){return false}})();
+let cur=(location.hash||'#dash').slice(1);if(!TABS.some(t=>t[0]==cur))cur='dash';let month=today.slice(0,7);
+function tabs(){if(isEmp){$('tabs').style.display='none';return}$('tabs').innerHTML=TABS.map(t=>`<button class="pill ${t[0]==cur?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('')}
+function go(t){cur=t;if(t==='dash'){if(location.hash&&location.hash!=='#dash')location.hash='dash'}else if(location.hash!=='#'+t){location.hash=t}const m=TABS.find(x=>x[0]===t);if(m)document.title=m[1];tabs();({dash,att,lv,wfh,hol,pay})[t]()}
+const stat=(l,v)=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+const hm=h=>{const m=Math.max(0,Math.round((h||0)*60));return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'};
+const liveH=d=>(d&&d.ongoing&&d.check_in_at?Math.max(0,(Date.now()-new Date(d.check_in_at))/3600000):0);
+const stLabel={present:'Present',wfh:'Work from home',field:'Field sales',leave:'On leave',absent:'Absent',holiday:'Holiday',off:'Weekly off',future:'',na:'',pending:'Not checked in yet'};
+
+async function dash(){
+ $('v').innerHTML='<div class="card">Loading...</div>';
+ const now=new Date(),hr=now.getHours();let nm='';try{nm=(JSON.parse(atob(T.split('.')[1])).name||'').split(' ')[0]}catch(e){}
+ const greet=(hr<12?'Good morning':hr<17?'Good afternoon':'Good evening')+(nm?', '+nm:'');
+ const dateStr=now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ const [attRes,holRes,annRes,polRes,cntRes]=await Promise.all([
+   api('/attendance/month?month='+today.slice(0,7)),
+   api('/holidays'),
+   api('/m/announcements'),
+   api('/policy'),
+   api('/home/counts')
+ ]);
+ if(attRes.error)return $('v').innerHTML='<div class="card"><div class="errbox">'+esc(attRes.error)+'</div></div>';
+ const s=attRes.summary||{},days=attRes.days||[],td=days.find(d=>d.date===today);
+ const office=Math.max(0,(s.present||0)-(s.wfh||0)-(s.field||0)),wfhCnt=s.wfh||0,fieldCnt=s.field||0,absent=s.absent||0,leave=s.leave||0;
+ const tot=Math.max(1,office+wfhCnt+fieldCnt+absent+leave);
+ const seg=[['Present (office)',office,'#4ade80'],['WFH',wfhCnt,'#7fe0f2'],['Field sales',fieldCnt,'#a78bfa'],['On leave',leave,'#ffc857'],['Absent',absent,'#f87171']];
+ let acc=0;const stops=seg.filter(x=>x[1]>0).map(x=>{const a=acc,b=acc+x[1]/tot*100;acc=b;return `${x[2]} ${a}% ${b}%`});
+ const ringBg=`conic-gradient(${stops.join(',')||'rgba(255,255,255,.25) 0 100%'})`;
+ const pctTxt=s.percent==null?'-':s.percent+'%';
+ let todayMsg='Not checked in yet';
+ if(td){
+   if(td.state==='present'||td.state==='wfh'||td.state==='field')todayMsg=(td.check_out_at?`Checked in ${tm(td.check_in_at)} · Out ${tm(td.check_out_at)}`:`Checked in at ${tm(td.check_in_at)}`) + (td.state==='field'?' (Field sales)':td.state==='wfh'?' (WFH)':'');
+   else if(td.state==='holiday')todayMsg='Holiday'+(td.holiday_name?': '+td.holiday_name:'');
+   else if(td.state==='off')todayMsg='Weekly off';
+   else if(td.state==='leave')todayMsg='On leave'+(td.leave_type?': '+td.leave_type:'');
+ }
+ const hols=Array.isArray(holRes)?holRes.filter(x=>x.holiday_date>=today).slice(0,5):[];
+ const anns=Array.isArray(annRes)?annRes.slice(0,5):[];
+ const W=polRes&&polRes.wfh?polRes.wfh:{limit:0,used:0};
+ const pendingLv=cntRes&&typeof cntRes.leave==='number'?cntRes.leave:0;
+ const slipsCnt=cntRes&&typeof cntRes.payslips==='number'?cntRes.payslips:0;
+ const totalHrs=(s.total_hours||0)+liveH(td);
+ const K=(t,ic,v,l,fn)=>`<a class="kpi t-${t}" href="#${fn}" onclick="event.preventDefault();go('${fn}')"><div class="ico">${hrIcon(ic)}</div><div><b>${v}</b><span>${l}</span></div></a>`;
+ $('v').innerHTML=`
+ <div class="hero">
+   <div>
+     <h2>${esc(greet)}</h2>
+     <p>${esc(dateStr)} &nbsp;&middot;&nbsp; <span class="offpill">${esc(todayMsg)}</span></p>
+     <div class="legend">${seg.map(x=>`<a href="#att" onclick="event.preventDefault();go('att')"><span><i style="background:${x[2]}"></i>${x[0]} <b>${x[1]}</b></span></a>`).join('')}</div>
+   </div>
+   <div class="ring" style="background:${ringBg}"><div class="hole"><div><b>${pctTxt}</b><span>attendance</span></div></div></div>
+ </div>
+ <div class="kpis">
+   ${K('blue','calendar',pctTxt,`${s.present||0} of ${s.working_days||0} working days`,'att')}
+   ${K('teal','clock',hm(totalHrs),td&&td.ongoing?'Hours worked this month (live)':'Hours worked this month','att')}
+   ${K('amber','sun',`${W.used}/${W.limit}`,`WFH used · ${pendingLv} pending req`,'lv')}
+   ${K('rose','wallet',slipsCnt,'Payslips generated','pay')}
+ </div>
+ <div class="g2">
+   <div class="card">
+     <div class="card-head"><h3>Upcoming holidays</h3><button class="link" onclick="go('hol')">See all</button></div>
+     ${hols.length?hols.map(x=>{const d=new Date(x.holiday_date+'T00:00:00');return `<div class="li"><div class="dt"><b>${d.getDate()}</b><span>${mon[d.getMonth()]}</span></div><div><b>${esc(x.name)}</b><br><small class="muted">${fd(x.holiday_date)}</small></div></div>`}).join(''):'<div class="empty">No upcoming holidays.</div>'}
+   </div>
+   <div class="card">
+     <div class="card-head"><h3>Latest announcements</h3><a href="/module.html?m=announcements">View all</a></div>
+     ${anns.length?anns.map(x=>{const ds=(x.created_at||'').slice(0,10);const d=ds?new Date(ds+'T00:00:00'):null;return `<a class="li" style="text-decoration:none;color:inherit" href="/module.html?m=announcements"><div class="dt">${d?`<b>${d.getDate()}</b><span>${mon[d.getMonth()]}</span>`:'<b>!</b><span>Notice</span>'}</div><div><b>${esc(x.title)}</b>${x.pinned?' <span class="badge b-warn">Pinned</span>':''}${x.body?`<div class="ann-body">${esc(x.body)}</div>`:''}</div></a>`}).join(''):'<div class="empty">No announcements yet.</div>'}
+   </div>
+ </div>`;
+}
+
+async function att(){$('v').innerHTML='<div class="card">Loading...</div>';const r=await api('/attendance/month?month='+month);
+ if(r.error)return $('v').innerHTML='<div class="card"><div class="errbox">'+esc(r.error)+'</div></div>';
+ const s=r.summary||{},days=r.days||[],first=days.length?days[0].weekday:0;
+ const leg=[['Present','#daf4e4','#68c28b'],['WFH','#d8f1fa','#5bb8d9'],['Field sales','#e0e7ff','#7b93eb'],['On leave','#fff0cc','#e4b448'],['Absent','#fde0dd','#ea867d'],['Holiday','#ece6fa','#b49be8'],['Weekly off','#e8edf3','#c8d3df'],['Not checked in','#eef8fc','#0b6c8f']];
+ let g=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>`<div class="h">${x}</div>`).join('')+'<div></div>'.repeat(first);
+ g+=days.map(d=>{
+   const isToday=d.date===r.today?' today':'';
+   const sub=d.state==='present'||d.state==='wfh'||d.state==='field'?(tm(d.check_in_at)+(d.state==='field'?' · Field':d.state==='wfh'?' · WFH':'')+(d.late?' · Late':'')):(d.holiday_name||d.leave_type||stLabel[d.state]||'');
+   return `<div class="d s-${d.state}${isToday}" title="${esc(d.date+(sub?' — '+sub:''))}">${d.late?'<span class="dot" title="Late"></span>':''}<b>${d.day}</b><small>${esc(sub)}</small></div>`;
+ }).join('');
+ const rows=days.filter(d=>['present','wfh','field','leave','absent','holiday','off'].includes(d.state)||d.ongoing).reverse();
+ const totalHrs=(s.total_hours||0)+liveH(days.find(d=>d.ongoing));
+ $('v').innerHTML=`<div class="card"><div class="head"><h3>My attendance<span class="sub">Your own record for the month</span></h3><div class="dnav"><button class="sec" onclick="mv(-1)">&larr;</button><input type="month" id="mm" value="${month}" onchange="month=this.value||month;att()"><button class="sec" onclick="mv(1)">&rarr;</button></div></div>
+ <div class="stats">${stat('Attendance',(s.percent==null?'-':s.percent+'%'))}${stat('Present',s.present||0)}${stat('Work from home',s.wfh||0)}${stat('Field sales',s.field||0)}${stat('On leave',s.leave||0)}${stat('Absent',s.absent||0)}${stat('Late',s.late||0)}${stat('Hours worked',hm(totalHrs))}</div>
+ <div class="cal-leg">${leg.map(x=>`<span><i style="background:${x[1]};border-color:${x[2]}"></i>${x[0]}</span>`).join('')}</div>
+ <div class="cal">${g}</div>
+ <table><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Hours</th></tr>${rows.map(d=>`<tr><td>${fd(d.date)}</td><td>${d.state=='present'||d.state=='wfh'||d.state=='field'?badge(d.state=='wfh'?'WFH':d.state=='field'?'Field sales':'Present')+(d.late?' <span class="badge b-warn">Late</span>':'')+(d.missing_checkout?' <span class="badge b-bad">No check-out</span>':''):esc(d.holiday_name||d.leave_type||stLabel[d.state]||'')}</td><td>${tm(d.check_in_at)}</td><td>${tm(d.check_out_at)}</td><td>${d.hours!=null?hm(d.hours):d.ongoing?hm(liveH(d))+' <small class="muted">(live)</small>':'-'}</td></tr>`).join('')||'<tr><td colspan=5 class="empty">No records yet.</td></tr>'}</table>
+ <p class="muted" style="margin-top:10px">Check in and check out from the mobile app.</p></div>`}
+function mv(n){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+n,1);month=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');att()}
+async function lv(){$('v').innerHTML='<div class="card">Loading...</div>';const [p,l]=await Promise.all([api('/policy'),api('/leaves/me')]);
+ if(p.error)return $('v').innerHTML='<div class="card"><div class="errbox">'+esc(p.error)+'</div></div>';
+ const B=(p.my_balances||[]);
+ $('v').innerHTML=`<div class="card"><h3>My leave balance</h3><div class="stats">${B.map(b=>stat(esc(b.name)+(b.paid?(b.carry_forward?' (available)':' (left this month)'):' (unpaid)'),b.paid?(b.carry_forward?b.available:Math.max(0,b.days_per_month-b.used_this_month)):'-')).join('')||'<span class="muted">No leave types set up.</span>'}</div></div>
+ <div class="card"><h3>Apply for leave</h3><div class="rowf"><label>Type<select id="lt">${B.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label><label>From<input type="date" id="lf" min="${today}"></label><label>To<input type="date" id="ltd" min="${today}"></label><label class="grow">Reason<input id="lr" placeholder="Reason"></label><button onclick="applyLv()">Send request</button></div></div>
+ <div class="card"><h3>My leave requests</h3>${Array.isArray(l)&&l.length?`<table><tr><th>Type</th><th>From</th><th>To</th><th>Reason</th><th>Status</th></tr>${l.map(x=>`<tr><td>${esc(x.type||'Leave')}</td><td>${fd(x.from_date)}</td><td>${fd(x.to_date)}</td><td>${esc(x.reason||'')}</td><td>${badge(x.status.charAt(0).toUpperCase()+x.status.slice(1))}</td></tr>`).join('')}</table>`:'<div class="empty">You have not applied for any leave.</div>'}</div>`}
+async function applyLv(){if(!$('lf').value||!$('ltd').value)return alert('Please choose the dates');const r=await api('/leaves',{method:'POST',body:JSON.stringify({leave_type_id:$('lt').value,from_date:$('lf').value,to_date:$('ltd').value,reason:$('lr').value})});if(r.error)return alert(r.error);lv()}
+async function wfh(){$('v').innerHTML='<div class="card">Loading...</div>';const [p,w]=await Promise.all([api('/policy'),api('/wfh/me')]);
+ const W=p.wfh||{limit:0,used:0};
+ $('v').innerHTML=`<div class="card"><h3>Work from home</h3><div class="stats">${stat('Allowed per month',W.limit)}${stat('Used this month',W.used)}${stat('Left',Math.max(0,W.limit-W.used))}</div>
+ <div class="rowf"><label>Date<input type="date" id="wd" min="${today}"></label><label class="grow">Reason<input id="wr" placeholder="Reason"></label><button onclick="applyW()">Send request</button></div></div>
+ <div class="card"><h3>My WFH requests</h3>${Array.isArray(w)&&w.length?`<table><tr><th>Date</th><th>Reason</th><th>Status</th></tr>${w.map(x=>`<tr><td>${fd(x.wfh_date)}</td><td>${esc(x.reason||'')}</td><td>${badge(x.status.charAt(0).toUpperCase()+x.status.slice(1))}</td></tr>`).join('')}</table>`:'<div class="empty">No requests yet.</div>'}</div>`}
+async function applyW(){const r=await api('/wfh',{method:'POST',body:JSON.stringify({wfh_date:$('wd').value,reason:$('wr').value})});if(r.error)return alert(r.error);wfh()}
+async function hol(){const h=await api('/holidays');if(h.error)return $('v').innerHTML='<div class="card"><div class="errbox">'+esc(h.error)+'</div></div>';
+ const up=h.filter(x=>x.holiday_date>=today),old=h.filter(x=>x.holiday_date<today).reverse();
+ const L=a=>a.length?a.map(x=>{const d=new Date(x.holiday_date+'T00:00:00');return `<div class="li"><div class="dt"><b>${d.getDate()}</b><span>${mon[d.getMonth()]}</span></div><div>${esc(x.name)}<br><small class="muted">${fd(x.holiday_date)}</small></div></div>`}).join(''):'<div class="empty">None.</div>';
+ $('v').innerHTML=`<div class="g2"><div class="card"><h3>Upcoming holidays</h3>${L(up)}</div><div class="card"><h3>Past holidays</h3>${L(old)}</div></div>`}
+async function pay(){const p=await api('/payslips/me');
+ $('v').innerHTML=`<div class="card"><h3>My payslips</h3>${Array.isArray(p)&&p.length?`<table><tr><th>Month</th><th>Paid days</th><th>Gross</th><th>Net pay</th><th></th></tr>${p.map(x=>`<tr><td>${esc(x.month)}</td><td>${x.paid_days}</td><td>Rs. ${Number(x.gross).toFixed(0)}</td><td><b>Rs. ${Number(x.net).toFixed(0)}</b></td><td><a href="/payslip.html?id=${x.id}" target="_blank">View</a></td></tr>`).join('')}</table>`:'<div class="empty">No payslip has been generated for you yet.</div>'}</div>`}
+tabs();go(cur);
+window.onhashchange=()=>{const h=(location.hash||'#dash').slice(1);if(h!=cur&&TABS.some(t=>t[0]==h))go(h)};
+</script><script src="/shell.js"></script></body></html>

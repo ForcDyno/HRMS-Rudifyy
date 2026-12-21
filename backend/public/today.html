@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Today's attendance</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ui.css"></head><body>
+<div id="msg"></div>
+<div class="toolbar"><div class="pills" id="pills" style="margin:0"></div><input type="search" id="q" placeholder="Search name, code, department" oninput="draw()"></div>
+<div class="card"><div class="muted" id="sub" style="margin-bottom:10px"></div>
+<div id="attEdit" class="card hide" style="background:#f8fbfd;border-style:dashed;margin-bottom:14px">
+  <h4 id="attEditTitle" style="margin-bottom:10px">Update attendance</h4>
+  <div class="fgrid">
+    <label>Status<select id="m_st" onchange="toggleTimes()"><option value="present">Present (In office)</option><option value="wfh">Work from home (WFH)</option><option value="field">Field sales</option><option value="absent">Absent (Remove record)</option></select></label>
+    <label id="m_in_w">Check-in<input type="time" id="m_in"></label>
+    <label id="m_out_w">Check-out (optional)<input type="time" id="m_out"></label>
+    <label>Note (optional)<input id="m_note" placeholder="e.g. Phone issue / Field visit"></label>
+  </div>
+  <button onclick="saveAtt()">Save attendance</button><button class="sec" onclick="closeAtt()">Cancel</button>
+</div>
+<table id="t"></table></div>
+<script>
+const T=localStorage.t||'',$=i=>document.getElementById(i),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api=(p,o={})=>fetch('/api'+p,{...o,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T}}).then(async r=>{try{return await r.json()}catch(e){return{error:'Unexpected reply from the server ('+r.status+'). Restart the backend with npm start.'}}}).catch(()=>({error:'Cannot reach the server.'}));
+const canMark=(()=>{try{return['admin','hr'].includes(JSON.parse(atob(T.split('.')[1])).role)}catch(e){return false}})();
+const hhmm=s=>{if(!s)return'';const d=new Date(s);return d.toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false})};
+const F=[['all','Everyone'],['present','Present'],['office','In office'],['wfh','Work from home'],['field','Field sales'],['leave','On leave'],['not_in','Not checked in']];
+const match={all:()=>true,present:r=>r.state==='office'||r.state==='wfh'||r.state==='field',office:r=>r.state==='office',wfh:r=>r.state==='wfh',field:r=>r.state==='field',leave:r=>r.state==='leave',not_in:r=>r.state==='not_in'};
+const LBL={office:'In office',wfh:'Work from home',field:'Field sales',leave:'On leave',not_in:'Not checked in'},CL={office:'b-ok',wfh:'b-ok',field:'b-ok',leave:'b-warn',not_in:'b-n'};
+const tm=s=>s?new Date(s).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'-';
+const hrs=r=>{if(!r.check_in_at)return'-';const m=Math.max(0,Math.round(((r.check_out_at?new Date(r.check_out_at):new Date())-new Date(r.check_in_at))/60000));return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'+(r.check_out_at?'':' so far')};
+let D=null,editId=null,cur=new URLSearchParams(location.search).get('f')||'all';if(!match[cur])cur='all';
+function toggleTimes(){const off=$('m_st').value==='absent';$('m_in_w').classList.toggle('hide',off);$('m_out_w').classList.toggle('hide',off)}
+function openAtt(id){
+  const r=D&&D.rows.find(x=>x.id===id);if(!r||!canMark)return;
+  editId=id;$('attEditTitle').textContent=(r.check_in_at?'Update attendance: ':'Mark attendance: ')+r.name;
+  $('m_st').value=r.check_in_at?(r.att_status==='wfh'?'wfh':r.att_status==='field'?'field':'present'):(r.is_field_staff?'field':'present');
+  $('m_in').value=r.check_in_at?hhmm(r.check_in_at):'09:30';$('m_out').value=r.check_out_at?hhmm(r.check_out_at):'';$('m_note').value='';
+  toggleTimes();$('attEdit').classList.remove('hide');$('attEdit').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function closeAtt(){editId=null;$('attEdit').classList.add('hide')}
+async function saveAtt(){
+  if(!editId||!D)return;
+  const r=await api('/attendance/manual',{method:'POST',body:JSON.stringify({employee_id:editId,work_date:D.date,status:$('m_st').value,check_in_time:$('m_in').value,check_out_time:$('m_out').value,note:$('m_note').value})});
+  if(r.error)return alert(r.error);
+  closeAtt();D=await api('/today');if(D&&Array.isArray(D.rows))draw();
+}
+function draw(){if(!D)return;const s=($('q').value||'').toLowerCase();
+ $('pills').innerHTML=F.map(([k,l])=>`<a class="pill ${k===cur?'on':''}" href="?f=${k}" onclick="cur='${k}';history.replaceState(null,'','?f=${k}');draw();return false">${l} <b>${D.rows.filter(match[k]).length}</b></a>`).join('');
+ const L=D.rows.filter(match[cur]).filter(r=>!s||[r.name,r.emp_code,r.department,r.designation].join(' ').toLowerCase().includes(s));
+ $('sub').textContent=new Date(D.date+'T00:00:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(D.off_today?' · Today is '+D.off_reason:'');
+ $('t').innerHTML='<tr><th>Employee</th><th>Department</th><th>Status</th><th>Check in</th><th>Check out</th><th>Hours</th>'+(canMark?'<th></th>':'')+'</tr>'+(L.length?L.map(r=>`<tr><td>${esc(r.name)}<div class="muted"><small>${esc(r.emp_code)}${r.designation?' · '+esc(r.designation):''}</small></div></td><td>${esc(r.department||'')}</td>
+ <td><span class="badge ${CL[r.state]}">${esc(r.state==='leave'?(r.leave_type||'On leave'):LBL[r.state])}</span></td><td>${tm(r.check_in_at)}</td><td>${tm(r.check_out_at)}</td><td>${hrs(r)}</td>${canMark?`<td><button class="${r.check_in_at?'sec':''}" onclick="openAtt(${r.id})">${r.check_in_at?'Update':'Mark present'}</button></td>`:''}</tr>`).join(''):'<tr><td colspan="'+(canMark?7:6)+'" class="muted">Nobody in this group.</td></tr>')}
+(async()=>{D=await api('/today');if(D.error||!Array.isArray(D.rows)){$('msg').innerHTML='<div class="errbox">'+esc(D.error||'Could not load')+' <a href="/">Log in</a></div>';D=null;return}draw()})();
+</script><script src="/shell.js"></script></body></html>

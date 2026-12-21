@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Leave & WFH Policy</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/ui.css"></head><body>
+<header><b>Leave &amp; WFH Policy</b><a href="/">&larr; Admin panel</a></header><main>
+<div class="card"><h3>Your leave balance</h3><table id="bal"></table></div>
+<div class="card"><h3>Leave types</h3>
+<table id="lt"></table>
+<div id="ltForm"><h4 id="ltTitle">Add leave type</h4>
+<input id="lt_name" placeholder="Name (e.g. Casual Leave)"><label><input type="checkbox" id="lt_paid" checked>Paid</label>
+<input id="lt_days" type="number" step="0.5" min="0" placeholder="Days per month" style="width:140px">
+<select id="lt_carry"><option value="1">Unused leave carries forward</option><option value="0">Unused leave lapses at month end</option></select>
+<button id="ltBtn" onclick="saveType()">Add</button><button onclick="clearType()">Clear</button>
+<p><small>Each month employees get "days per month" of every paid type. Unpaid types (e.g. Leave Without Pay) have no limit and reduce salary.</small></p></div></div>
+<div class="card"><h3>Work from home (WFH)</h3>
+<p>Monthly WFH limit per employee: <input id="wlimit" type="number" min="0" max="31" style="width:80px"><button id="wsave" onclick="saveLimit()">Save</button> <span id="wnote"></span></p>
+<p id="wused"></p><table id="wt"></table></div></main><script>
+const T=localStorage.t||'',$=i=>document.getElementById(i);let role='',types=[],editId=null;
+try{role=JSON.parse(atob(T.split('.')[1])).role}catch(e){}
+const api=(p,o={})=>fetch('/api'+p,{...o,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T}}).then(r=>r.json());
+async function load(){const p=await api('/policy');
+if(p.error)return document.body.insertAdjacentHTML('beforeend','<p style="padding:20px">Please log in from the <a href="/">admin panel</a> first.</p>');
+types=p.leave_types;
+$('bal').innerHTML='<tr><th>Type</th><th>Paid</th><th>Available now</th><th>Used this month</th><th>Unused leave</th></tr>'+p.my_balances.map(b=>`<tr><td>${b.name}</td><td>${b.paid?'Paid':'Unpaid'}</td><td>${b.paid?b.available+' day(s)':'No limit'}</td><td>${b.used_this_month}</td><td>${b.paid?(b.carry_forward?'Carries forward':'Lapses at month end'):'-'}</td></tr>`).join('');
+const canEdit=role=='admin'||role=='hr';$('ltForm').style.display=canEdit?'block':'none';
+$('lt').innerHTML='<tr><th>Type</th><th>Paid</th><th>Days / month</th><th>Unused leave</th><th>Status</th><th></th></tr>'+types.map(t=>`<tr class="${t.active?'':'off'}"><td>${t.name}</td><td>${t.paid?'Paid':'Unpaid'}</td><td>${t.paid?t.days_per_month:'-'}</td><td>${t.paid?(t.carry_forward?'Carries forward':'Lapses at month end'):'-'}</td><td>${badge(t.active?'Active':'Retired')}</td><td>${canEdit?`<button onclick="editType(${t.id})">Edit</button><button onclick="toggleType(${t.id})">${t.active?'Retire':'Activate'}</button>`:''}</td></tr>`).join('');
+$('wlimit').value=p.wfh.limit;if(role!='admin'){$('wlimit').disabled=true;$('wsave').style.display='none';$('wnote').textContent='(set by admin)'}
+$('wused').textContent='Your WFH this month: '+p.wfh.used+' of '+p.wfh.limit;loadWfh()}
+async function loadWfh(){const r=await api('/wfh');if(!Array.isArray(r)){$('wt').innerHTML='';return}
+$('wt').innerHTML='<tr><th>Employee</th><th>Date</th><th>Reason</th><th>Status</th><th></th></tr>'+r.map(x=>`<tr><td>${x.name}</td><td>${x.wfh_date}</td><td>${x.reason||''}</td><td>${badge(x.status)}</td><td>${x.status=='pending'&&(role=='admin'||role=='hr')?`<button onclick="setWfh(${x.id},'approved')">Approve</button><button onclick="setWfh(${x.id},'rejected')">Reject</button>`:''}</td></tr>`).join('')}
+async function setWfh(id,s){const r=await api('/wfh/'+id,{method:'PUT',body:JSON.stringify({status:s})});if(r.error)alert(r.error);loadWfh()}
+async function saveLimit(){const r=await api('/settings/wfh',{method:'PUT',body:JSON.stringify({wfh_monthly_limit:$('wlimit').value})});alert(r.error||'Saved')}
+function typeBody(){return{name:$('lt_name').value,paid:$('lt_paid').checked,days_per_month:+$('lt_days').value||0,carry_forward:$('lt_carry').value=='1'}}
+async function saveType(){const r=await api(editId?'/leave-types/'+editId:'/leave-types',{method:editId?'PUT':'POST',body:JSON.stringify(typeBody())});if(r.error)return alert(r.error);clearType();load()}
+function editType(id){const t=types.find(x=>x.id==id);editId=id;$('lt_name').value=t.name;$('lt_paid').checked=t.paid;$('lt_days').value=t.days_per_month;$('lt_carry').value=t.carry_forward?'1':'0';$('ltBtn').textContent='Update';$('ltTitle').textContent='Edit '+t.name}
+function clearType(){editId=null;$('lt_name').value='';$('lt_days').value='';$('lt_paid').checked=true;$('lt_carry').value='1';$('ltBtn').textContent='Add';$('ltTitle').textContent='Add leave type'}
+async function toggleType(id){const t=types.find(x=>x.id==id);const r=await api('/leave-types/'+id,{method:'PUT',body:JSON.stringify({active:!t.active})});if(r.error)return alert(r.error);load()}
+load();</script><script src="/shell.js"></script></body></html>

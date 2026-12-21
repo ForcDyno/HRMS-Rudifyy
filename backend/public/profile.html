@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>My profile</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ui.css"></head><body>
+<div id="msg"></div>
+<div class="card"><div class="profhead">
+  <div class="bigav" id="av">U</div>
+  <div style="flex:1;min-width:min(100%,220px)">
+    <h2 id="pn" style="margin-bottom:4px">Loading...</h2>
+    <div class="muted" id="ps"></div><div style="margin:10px 0" id="pb"></div>
+    <input type="file" id="file" accept="image/*" class="hide">
+    <button onclick="document.getElementById('file').click()" id="photoBtn">Add / change photo</button>
+    <span class="muted" id="photoMsg"></span>
+  </div></div></div>
+<div class="pgrid" id="grid"></div>
+<div class="pgrid" style="margin-top:18px">
+  <div class="card"><h4>Change password</h4><div class="pform">
+    <label>Current password<input type="password" id="op" autocomplete="current-password"></label>
+    <label>New password (at least 8 characters)<input type="password" id="np" autocomplete="new-password"></label>
+    <button onclick="changePw()">Update password</button> <span class="muted" id="pwMsg"></span></div></div>
+</div>
+<script>
+const T=localStorage.t||'',$=i=>document.getElementById(i),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api=(p,o={})=>fetch('/api'+p,{...o,headers:{...(o.body&&!(o.body instanceof FormData)?{'Content-Type':'application/json'}:{}),Authorization:'Bearer '+T}}).then(async r=>{try{return await r.json()}catch(e){return{error:'Unexpected reply from the server ('+r.status+'). Restart the backend with npm start.'}}}).catch(()=>({error:'Cannot reach the server.'}));
+const cap=v=>v?String(v).charAt(0).toUpperCase()+String(v).slice(1):v;
+const fdate=v=>v?new Date(v+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}):null;
+let P=null,editing=false;
+const F=(l,v)=>`<div><small>${l}</small><span>${v==null||v===''?'-':esc(v)}</span></div>`;
+function paint(){
+ $('pn').textContent=P.name;$('ps').textContent=[P.emp_code,P.designation,P.department].filter(Boolean).join('  |  ');
+ $('pb').innerHTML=badge(P.is_owner?'Main admin':P.role==='hr'?'HR':cap(P.role))+(P.status?' '+badge(cap(P.status)):'');
+ $('av').innerHTML=P.photo_url?`<img alt="" src="${P.photo_url}">`:esc((P.name||'U').charAt(0).toUpperCase());
+ const basic=`<div class="card"><h4>Basic details</h4>${editing?`<div class="pform"><label>Full name<input value="${esc(P.name)}" disabled></label><label>Email<input value="${esc(P.email)}" disabled></label>
+  <label>Contact no.<input id="e_phone" value="${esc(P.phone||'')}"></label><label>Emergency contact name<input id="e_en" value="${esc(P.emergency_name||'')}"></label><label>Emergency contact phone<input id="e_ep" value="${esc(P.emergency_phone||'')}"></label>
+  <button onclick="saveProf()">Save</button><button class="sec" onclick="editing=false;paint()">Cancel</button></div>`
+  :`<div class="pf">${F('Full name',P.name)}${F('Employee ID',P.emp_code)}${F('Email',P.email)}${F('Contact no.',P.phone)}${F('Emergency contact',[P.emergency_name,P.emergency_phone].filter(Boolean).join(' - '))}
+  <button class="sec" onclick="editing=true;paint()">Edit contact details</button></div>`}</div>`;
+ const work=`<div class="card"><h4>Work details</h4><div class="pf">${F('Department',P.department)}${F('Designation',P.designation)}${F('Office',P.office)}${F('Reporting manager',P.manager_name)}${F('Joining date',fdate(P.join_date))}${F('Shift',P.shift_name?P.shift_name+' ('+P.shift_start+' - '+P.shift_end+')':null)}${F('Field staff',P.is_field_staff?'Yes':'No')}</div></div>`;
+ const bank=`<div class="card"><h4>Bank details</h4><div class="pf">${F('Bank',P.bank_name)}${F('Account number',P.bank_account)}${F('IFSC',P.ifsc)}</div></div>`;
+ $('grid').innerHTML=basic+work+bank}
+async function load(){const r=await api('/profile');if(r.error){$('msg').innerHTML='<div class="errbox">'+esc(r.error)+' <a href="/">Log in</a></div>';$('pn').textContent='Could not load profile';return}P=r;paint()}
+async function saveProf(){const r=await api('/profile',{method:'PUT',body:JSON.stringify({phone:$('e_phone').value,emergency_name:$('e_en').value,emergency_phone:$('e_ep').value})});if(r.error)return alert(r.error);P=r;editing=false;paint()}
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!/^image\//.test(f.type))return alert('Please choose an image file');if(f.size>5*1024*1024)return alert('Photo must be under 5 MB');
+ $('photoMsg').textContent='Uploading...';const fd=new FormData();fd.append('photo',f,f.name);const r=await api('/profile/photo',{method:'POST',body:fd});
+ if(r.error){$('photoMsg').textContent='';return alert(r.error)}P.photo_url=r.photo_url;$('photoMsg').textContent='Photo updated. It also shows in the app.';paint();const a=document.getElementById('shAv');if(a)a.innerHTML=`<img alt="" src="${r.photo_url}">`;e.target.value=''};
+async function changePw(){const r=await api('/auth/change-password',{method:'POST',body:JSON.stringify({old_password:$('op').value,new_password:$('np').value})});if(r.error)return alert(r.error);$('op').value=$('np').value='';$('pwMsg').textContent='Password changed.'}
+load();
+</script><script src="/shell.js"></script></body></html>

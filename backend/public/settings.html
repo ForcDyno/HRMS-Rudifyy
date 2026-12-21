@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Holidays & Weekly Off</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/ui.css"></head><body>
+<header><b>Holidays &amp; Weekly Off</b><a href="/">&larr; Admin panel</a></header><main>
+<div class="card"><h3>Weekly off</h3><p>Sunday is always a paid weekly off. Saturday policy:</p>
+<select id="pol"><option value="working">Saturday is a working day</option><option value="second_fourth_off">2nd and 4th Saturday off</option><option value="all_off">All Saturdays off</option></select>
+<button onclick="savePol()">Save</button></div>
+<div class="card"><h3>Company holidays</h3>
+<input type="date" id="h_date"><input id="h_name" placeholder="Holiday name" size="28"><button onclick="addH()">Add</button>
+<p><small>Add the national holidays for year:</small> <input id="yr" type="number" value="2027" style="width:90px"><button onclick="addNational()">Add 26 Jan, 15 Aug, 2 Oct</button></p>
+<table id="ht"></table><p><small>Holidays and weekly offs are counted as paid days when payroll is generated.</small></p></div></main><script>
+const T=localStorage.t||'',$=i=>document.getElementById(i);
+const api=(p,o={})=>fetch('/api'+p,{...o,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T}}).then(r=>r.json());
+async function load(){const s=await api('/settings');if(s.error)return document.body.insertAdjacentHTML('beforeend','<p style="padding:20px">Please log in from the <a href="/">admin panel</a> first.</p>');
+$('pol').value=s.saturday_policy;const h=await api('/holidays');
+$('ht').innerHTML='<tr><th>Date</th><th>Holiday</th><th></th></tr>'+h.map(x=>`<tr><td>${x.holiday_date}</td><td>${x.name}</td><td><button onclick="del(${x.id})">Delete</button></td></tr>`).join('')}
+async function savePol(){const r=await api('/settings',{method:'PUT',body:JSON.stringify({saturday_policy:$('pol').value})});alert(r.error||'Saved')}
+async function addH(){const r=await api('/holidays',{method:'POST',body:JSON.stringify({holiday_date:$('h_date').value,name:$('h_name').value})});if(r.error)return alert(r.error);$('h_name').value='';load()}
+async function addNational(){const y=$('yr').value;for(const [d,n] of [['01-26','Republic Day'],['08-15','Independence Day'],['10-02','Gandhi Jayanti']])await api('/holidays',{method:'POST',body:JSON.stringify({holiday_date:y+'-'+d,name:n})});load()}
+async function del(id){if(!confirm('Delete this holiday?'))return;await api('/holidays/'+id,{method:'DELETE'});load()}
+load();</script><script src="/shell.js"></script></body></html>

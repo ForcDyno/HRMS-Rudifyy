@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8"><title>HR Letters</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>#letter{background:#fff;padding:50px;line-height:1.7;white-space:pre-wrap;font-family:Georgia,serif;min-height:400px;border:1px solid var(--line);border-radius:10px}@media(max-width:640px){#letter{padding:20px 16px;font-size:14px}}@media print{#letter{border:0;padding:0}.tool{display:none}}</style><link rel="stylesheet" href="/ui.css"></head><body>
+<header><b>HR Letters</b><a href="/dashboard.html">&larr; Dashboard</a></header><main><div class="card tool">
+<select id="type" onchange="gen()"><option value="offer">Offer letter</option><option value="joining">Joining / appointment letter</option><option value="experience">Experience letter</option><option value="relieving">Relieving letter</option></select>
+<select id="emp" onchange="pick()"><option value="">Pick an employee (optional)</option></select><br>
+<input id="company" placeholder="Company name" oninput="gen()"><input id="name" placeholder="Person name" oninput="gen()"><input id="desig" placeholder="Designation" oninput="gen()">
+<input id="sal" placeholder="Annual CTC (Rs.)" oninput="gen()"><label>Joining / offer date <input type="date" id="d1" onchange="gen()"></label>
+<label>Last working day <input type="date" id="d2" onchange="gen()"></label><input id="sign" placeholder="Signatory (e.g. HR Manager)" oninput="gen()">
+<button onclick="print()">Print / Save as PDF</button><p><small>These are generic templates. Have them reviewed by your legal advisor before using them officially.</small></p></div>
+<div id="letter"></div></main><script>
+const T=localStorage.t||'',$=i=>document.getElementById(i);let emps=[];
+const fmt=d=>d?new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'}):'__________';
+$('company').value=localStorage.company||'';$('sign').value=localStorage.sign||'HR Manager';
+fetch('/api/employees',{headers:{Authorization:'Bearer '+T}}).then(r=>r.json()).then(e=>{if(!Array.isArray(e))return;emps=e;$('emp').innerHTML+=e.filter(x=>x.role!='admin').map(x=>`<option value="${x.id}">${x.emp_code} - ${x.name}</option>`).join('')});
+function pick(){const x=emps.find(e=>e.id==$('emp').value);if(!x)return;$('name').value=x.name;$('desig').value=x.designation||'';$('d1').value=x.join_date||'';gen()}
+function gen(){localStorage.company=$('company').value;localStorage.sign=$('sign').value;
+const c=$('company').value||'[Company name]',n=$('name').value||'[Name]',d=$('desig').value||'[Designation]',s=$('sal').value,j=fmt($('d1').value),l=fmt($('d2').value),sg=$('sign').value||'HR Manager',today=fmt(new Date().toISOString().slice(0,10));
+const L={
+offer:`${c}\nDate: ${today}\n\nDear ${n},\n\nWe are pleased to offer you the position of ${d} at ${c}.\n\nYour annual cost to company (CTC) will be Rs. ${s||'__________'}. Your expected date of joining is ${j}. This offer is subject to verification of your documents and references.\n\nPlease sign and return a copy of this letter to confirm your acceptance. We look forward to welcoming you to the team.\n\nSincerely,\n\n${sg}\n${c}`,
+joining:`${c}\nDate: ${today}\n\nDear ${n},\n\nWelcome to ${c}. This letter confirms your appointment as ${d} with effect from ${j}.\n\nYou will be governed by the company's policies on attendance, leave, conduct and confidentiality, as updated from time to time. Your compensation and other terms are as discussed and agreed with you.\n\nWe wish you a successful career with us.\n\nSincerely,\n\n${sg}\n${c}`,
+experience:`${c}\nDate: ${today}\n\nTO WHOM IT MAY CONCERN\n\nThis is to certify that ${n} worked with ${c} as ${d} from ${j} to ${l}.\n\nDuring this period, we found ${n} to be sincere and hardworking. We wish them the very best in future endeavours.\n\n${sg}\n${c}`,
+relieving:`${c}\nDate: ${today}\n\nDear ${n},\n\nThis is to confirm that your resignation has been accepted and you are relieved from your duties as ${d} at ${c} at the close of business on ${l}.\n\nYou have been with us since ${j}. We thank you for your contribution and wish you success ahead.\n\nSincerely,\n\n${sg}\n${c}`};
+$('letter').textContent=L[$('type').value]}
+gen();</script><script src="/shell.js"></script></body></html>

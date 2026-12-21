@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Attendance Report</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/ui.css"></head><body>
+<header><b>Monthly Attendance Report</b><a href="/">&larr; Admin panel</a></header><main><div class="card">
+<input type="month" id="m"><button onclick="load()">Show</button><button onclick="csv()">Download CSV</button>
+<p><small>Late = check-in after shift start + grace (default 15 min). Half-day = worked less than 4.5 hours. Absent counts working days up to today with no attendance and no approved leave. Holidays and weekly offs are excluded.</small></p>
+<table id="t"></table></div></main><script>
+const T=localStorage.t||'',$=i=>document.getElementById(i);let rows=[];
+const d=new Date();$('m').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+async function load(){const r=await fetch('/api/reports/attendance?month='+$('m').value,{headers:{Authorization:'Bearer '+T}}).then(r=>r.json());
+if(!Array.isArray(r))return alert(r.error||'Please log in from the admin panel first');rows=r;
+$('t').innerHTML='<tr><th>Code</th><th>Name</th><th>Present</th><th>WFH</th><th>Field sales</th><th>Absent</th><th>Late</th><th>Half-days</th><th>Missing check-out</th><th>Early out</th><th>Hours</th><th>Overtime hrs</th></tr>'+r.map(x=>`<tr><td>${x.emp_code}</td><td>${x.name}</td><td>${x.present}</td><td>${x.wfh}</td><td>${x.field||0}</td><td>${x.absent}</td><td>${x.late}</td><td>${x.half_days}</td><td>${x.missing_checkout}</td><td>${x.early_out}</td><td>${x.hours}</td><td>${x.overtime_hours}</td></tr>`).join('')}
+function csv(){if(!rows.length)return alert('Click Show first');
+const h=['Code','Name','Present','WFH','Field sales','Absent','Late','Half-days','Missing check-out','Early check-out','Hours','Overtime hrs'];
+const body=rows.map(x=>[x.emp_code,x.name,x.present,x.wfh,x.field||0,x.absent,x.late,x.half_days,x.missing_checkout,x.early_out,x.hours,x.overtime_hours].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(','));
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[h.join(',')].concat(body).join('\n')],{type:'text/csv'}));a.download='attendance-'+$('m').value+'.csv';a.click()}
+load();</script><script src="/shell.js"></script></body></html>

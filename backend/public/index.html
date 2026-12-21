@@ -1,0 +1,218 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Rudifyy HRMS</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script><link rel="stylesheet" href="/ui.css"></head><body>
+<header><b>Rudifyy HRMS</b><span id="who"></span></header><main>
+<div id="login" class="card">
+  <div class="login-brand">
+    <div>
+      <div class="login-mark"><span class="logo"><img src="/brand/logo-mark.png" alt="R"></span><span>Rudifyy</span><span class="tag">HRMS</span></div>
+      <h2>Manage attendance, leaves &amp; payroll effortlessly.</h2>
+      <p>Your team, live attendance, onboarding documents, and payslips — all in one clean workspace.</p>
+    </div>
+    <div class="login-pts">
+      <div><i></i><span>Selfie + GPS attendance &amp; live field tracking</span></div>
+      <div><i></i><span>Leaves, WFH, onboarding docs &amp; monthly reports</span></div>
+      <div><i></i><span>Automated payroll &amp; instant employee portal</span></div>
+    </div>
+  </div>
+  <form class="login-form" onsubmit="event.preventDefault();login()">
+    <div class="login-mob-brand"><span class="logo"><img src="/brand/logo-mark.png" alt="R"></span><b>Rudifyy</b><span class="tag">HRMS</span></div>
+    <h3>Welcome back</h3>
+    <p class="login-sub">Sign in to your Rudifyy account</p>
+    <div id="loginErr" class="login-err hide"></div>
+    <label>Work email<input id="em" type="email" placeholder="you@company.com" autocomplete="email" required></label>
+    <label>Password
+      <div class="pw-wrap">
+        <input id="pw" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+        <button type="button" id="pwEye" class="pw-eye" onclick="togglePw()" aria-label="Show password" title="Show password">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+    </label>
+    <button type="submit" id="loginBtn">Sign in</button>
+    <div class="login-or"><span>or</span></div>
+    <div id="gBtn" class="gbtn"></div>
+    <p style="text-align:center;margin:16px 0 0;font-size:12.5px;color:var(--muted)"><a href="/privacy.html" target="_blank" rel="noopener" style="color:var(--muted)">Privacy Policy</a> &middot; <a href="/terms.html" target="_blank" rel="noopener" style="color:var(--muted)">Terms of Service</a></p>
+  </form>
+</div>
+<div id="app" class="hide">
+<div class="tabs" id="tabs">
+<button class="tab" data-t="att" onclick="tab('att')">Attendance</button><button class="tab" data-t="emp" onclick="tab('emp')">Employees</button><button class="tab" data-t="live" onclick="tab('live')">Live tracking</button><button class="tab" data-t="off" onclick="tab('off')">Office</button><button class="tab" data-t="pay" onclick="tab('pay')">Payroll</button><button class="tab" data-t="lv" onclick="tab('lv')">Leaves</button></div>
+<div id="att" class="card"><div class="head"><h3>Attendance<span class="sub">Who checked in on the selected day</span></h3>
+<div class="dnav"><button class="sec" onclick="shiftDay(-1)" title="Previous day">&larr;</button><input type="date" id="dt" onchange="loadAtt()"><button class="sec" onclick="shiftDay(1)" title="Next day">&rarr;</button><button class="sec" onclick="shiftDay(0)">Today</button><button id="attAddBtn" class="hide" onclick="openAttEdit()">+ Update attendance</button></div></div>
+<div class="stats" id="attStats"></div>
+<div id="attEdit" class="card hide" style="background:#f8fbfd;border-style:dashed;margin-bottom:14px">
+  <h4 id="attEditTitle" style="margin-bottom:10px">Mark / update attendance</h4>
+  <div class="fgrid">
+    <label>Employee<select id="m_emp"></select></label>
+    <label>Date<input type="date" id="m_dt"></label>
+    <label>Status<select id="m_st" onchange="toggleAttTimes()"><option value="present">Present (In office)</option><option value="wfh">Work from home (WFH)</option><option value="field">Field sales</option><option value="absent">Absent (Remove record)</option></select></label>
+    <label id="m_in_wrap">Check-in<input type="time" id="m_in"></label>
+    <label id="m_out_wrap">Check-out (optional)<input type="time" id="m_out"></label>
+    <label>Note (optional)<input id="m_note" placeholder="e.g. Phone issue / Field visit"></label>
+  </div>
+  <button onclick="saveAttEdit()">Save attendance</button><button class="sec" onclick="closeAttEdit()">Cancel</button>
+</div>
+<table id="attT"></table></div>
+<div id="emp" class="card hide"><div class="head"><h3>Employees<span class="sub">A quick list. Add, edit, deactivate or reset passwords on the Employees page.</span></h3><a href="/staff.html"><button>+ Add / manage employees</button></a></div><table id="empT"></table></div>
+<div id="live" class="card hide"><div class="head"><h3>Field staff live map<span class="sub">Refreshes every 15 seconds. Green: seen in the last 10 minutes. Grey: older.</span></h3>
+<div class="dnav"><button class="sec" onclick="loadLive()">Show all (live)</button><label class="muted">Route date</label><input type="date" id="l_date"></div></div>
+<div id="map" style="height:clamp(260px,50vh,420px);border-radius:12px"></div><p class="muted" id="routeInfo" style="margin:10px 0"></p><table id="liveT"></table></div>
+<div id="off" class="card hide"><h3 id="offTitle">Add office<span class="sub">On Google Maps, right-click your office, click the coordinates at the top of the menu to copy them, and paste below.</span></h3>
+<div id="offBanner" class="errbox hide" style="background:#e8f4f8;border-color:#b9dbe7;color:#0b6c8f"></div>
+<div class="fgrid"><label>Office name<input id="o_name"></label><label>Coordinates<input id="o_ll" placeholder="e.g. 28.4744, 77.5040"></label><label>Radius (metres)<input id="o_rad" type="number" value="50"></label></div>
+<button class="sec" onclick="useHere()" id="hereBtn">Use my current location</button><button onclick="saveOff()" id="offBtn">Add office</button><button class="sec hide" id="offCancel" onclick="resetOff()">Cancel editing</button><button class="sec hide" id="offClean" onclick="cleanOff()">Remove duplicate offices</button>
+<table id="offT" style="margin-top:12px"></table></div>
+<div id="pay" class="hide">
+<div class="card"><h3>Salary structure<span class="sub">Monthly, for a full month</span></h3>
+<div class="fgrid"><label>Employee<select id="s_emp" onchange="loadSal()"></select></label><label>Basic<input id="s_basic" type="number"></label><label>HRA<input id="s_hra" type="number"></label><label>Allowances<input id="s_allow" type="number"></label><label>Professional tax<input id="s_pt" type="number"></label><label>TDS<input id="s_tds" type="number"></label>
+<div class="chk"><label><input type="checkbox" id="s_pf">PF</label><label><input type="checkbox" id="s_esi">ESI</label></div></div><button onclick="saveSal()">Save salary</button></div>
+<div class="card"><div class="head"><h3>Run payroll<span class="sub">Generate payslips for a month, then view them</span></h3><div class="dnav"><input type="month" id="p_month"><button onclick="runPay()">Generate</button><button class="sec" onclick="showPay()">View</button></div></div>
+<div class="stats" id="payStats"></div><table id="payT"></table></div></div>
+<div id="lv" class="card hide"><div class="head"><h3>Leave requests<span class="sub">Approve or reject requests from your team</span></h3><div class="pills" id="lvPills" style="margin:0"></div></div><table id="lvT"></table></div>
+</div></main>
+<script>
+let T=localStorage.t||'';const api=(p,o={})=>fetch('/api'+p,{...o,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T}}).then(async r=>{try{return await r.json()}catch(e){return{error:'Unexpected reply from the server ('+r.status+'). Restart the backend with npm start.'}}}).catch(()=>({error:'Cannot reach the server.'}));
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=i=>document.getElementById(i);
+const EYE_SHOW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_HIDE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.4 0-10-7-10-7a21.8 21.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c6.4 0 10 7 10 7a21.8 21.8 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+function togglePw(){const p=$('pw'),b=$('pwEye'),show=p.type==='password';p.type=show?'text':'password';b.innerHTML=show?EYE_HIDE:EYE_SHOW;b.setAttribute('aria-label',show?'Hide password':'Show password');b.title=show?'Hide password':'Show password'}
+async function login(){
+  const err=$('loginErr'),btn=$('loginBtn'),email=$('em').value.trim(),password=$('pw').value;
+  err.classList.add('hide');if(!email||!password){err.textContent='Enter your email and password';err.classList.remove('hide');return}
+  btn.disabled=true;btn.textContent='Signing in...';
+  try{
+    const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})}).then(r=>r.json());
+    if(r.error){err.textContent=r.error;err.classList.remove('hide');btn.disabled=false;btn.textContent='Sign in';return}
+    T=r.token;localStorage.t=T;location.href=(r.user&&r.user.role==='employee')?'/me.html':'/dashboard.html';
+  }catch(e){err.textContent='Could not reach the server';err.classList.remove('hide');btn.disabled=false;btn.textContent='Sign in'}
+}
+// ---- Google sign-in on the website (only employees already added by HR can enter) ----
+async function googleLogin(resp){
+  const err=$('loginErr');err.classList.add('hide');
+  try{
+    const r=await fetch('/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id_token:resp&&resp.credential})}).then(r=>r.json());
+    if(r.error){err.textContent=r.error;err.classList.remove('hide');return}
+    T=r.token;localStorage.t=T;location.href=(r.user&&r.user.role==='employee')?'/me.html':'/dashboard.html';
+  }catch(e){err.textContent='Could not reach the server';err.classList.remove('hide')}
+}
+function googleHint(){const err=$('loginErr');err.textContent='Google sign-in is not set up yet. Ask your admin, or use your email and password.';err.classList.remove('hide')}
+(async()=>{
+  if(T||!$('gBtn'))return;
+  const c=await fetch('/api/auth/google-config').then(r=>r.json()).catch(()=>({}));
+  if(!c.client_id){$('gBtn').innerHTML='<button type="button" class="gfake" onclick="googleHint()"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>';return}
+  const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+  s.onload=()=>{google.accounts.id.initialize({client_id:c.client_id,callback:googleLogin});
+    google.accounts.id.renderButton($('gBtn'),{theme:'outline',size:'large',text:'continue_with',shape:'pill',width:Math.min(340,Math.max(220,$('gBtn').clientWidth||280))})};
+  s.onerror=()=>{$('gBtn').innerHTML='<div class="muted" style="font-size:13px">Could not load Google sign-in. Check your internet.</div>'};
+  document.head.appendChild(s);
+})();
+const TABS=['att','emp','live','off','pay','lv'];let cur=null,lvF='all';
+const startTab=()=>{const hs=location.hash.slice(1);if(TABS.includes(hs))return hs;try{const s=sessionStorage.getItem('hr_tab');if(TABS.includes(s))return s}catch(e){}return'att'};
+if(T){try{const rl=JSON.parse(atob(T.split('.')[1])).role;if(rl==='employee'){location.replace('/me.html')}else if(!location.hash&&!location.search){location.replace('/dashboard.html')}}catch(e){}}
+function myRole(){try{return JSON.parse(atob(T.split('.')[1])).role}catch(e){return ''}}
+const canMark=()=>['admin','hr'].includes(myRole());
+function init(){if(!['admin','hr','manager'].includes(myRole())){const i=TABS.indexOf('live');if(i>=0)TABS.splice(i,1);['live'].forEach(id=>{const b=document.querySelector('#tabs [data-t='+id+']'),c=$(id);b&&b.remove();c&&c.remove()})}
+if(canMark())$('attAddBtn').classList.remove('hide');
+$('login').classList.add('hide');$('app').classList.remove('hide');const d=new Date(),z=n=>String(n).padStart(2,'0');$('dt').value=d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());$('l_date').value=$('dt').value;$('p_month').value=$('dt').value.slice(0,7);loadAtt();loadEmp();tab(startTab())}
+function tab(t){cur=t;TABS.forEach(x=>$(x).classList.toggle('hide',x!==t));document.querySelectorAll('#tabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+try{history.replaceState(null,'','#'+t);sessionStorage.setItem('hr_tab',t)}catch(e){}
+if(t=='live')startLive();else stopLive();if(t=='off')loadOff();if(t=='lv')loadLv();if(t=='pay'&&$('p_month').value)showPay()}
+window.addEventListener('hashchange',()=>{const hs=location.hash.slice(1);if(TABS.includes(hs)&&hs!==cur)tab(hs)});
+function shiftDay(n){if(!n){const d=new Date(),z=x=>String(x).padStart(2,'0');$('dt').value=d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())}else{const d=new Date($('dt').value+'T00:00:00');d.setDate(d.getDate()+n);const z=x=>String(x).padStart(2,'0');$('dt').value=d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())}loadAtt()}
+const tm=s=>s?new Date(s).toLocaleTimeString():'-';
+const hhmm=s=>{if(!s)return'';const d=new Date(s);return d.toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false})};
+let attRows=[];
+function toggleAttTimes(){const off=$('m_st').value==='absent';$('m_in_wrap').classList.toggle('hide',off);$('m_out_wrap').classList.toggle('hide',off)}
+function openAttEdit(empId){
+  if(!canMark())return;
+  $('m_emp').innerHTML=attRows.map(x=>`<option value="${x.emp_id}">${esc(x.emp_code)} - ${esc(x.name)}${x.is_field_staff?' (Field)':''}</option>`).join('');
+  if(empId)$('m_emp').value=String(empId);
+  const row=attRows.find(x=>String(x.emp_id)===$('m_emp').value);
+  $('m_dt').value=$('dt').value;
+  $('m_st').value=row&&row.check_in_at?(row.status==='wfh'?'wfh':row.status==='field'?'field':'present'):(row&&row.is_field_staff?'field':'present');
+  $('m_in').value=row&&row.check_in_at?hhmm(row.check_in_at):'09:30';
+  $('m_out').value=row&&row.check_out_at?hhmm(row.check_out_at):'';
+  $('m_note').value=(row&&row.manual_note)||'';
+  $('attEditTitle').textContent=row&&row.check_in_at?'Update attendance: '+row.name:row?'Mark attendance: '+row.name:'Mark / update attendance';
+  toggleAttTimes();$('attEdit').classList.remove('hide');$('attEdit').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function closeAttEdit(){$('attEdit').classList.add('hide')}
+async function saveAttEdit(){
+  const body={employee_id:$('m_emp').value,work_date:$('m_dt').value,status:$('m_st').value,check_in_time:$('m_in').value,check_out_time:$('m_out').value,note:$('m_note').value};
+  const r=await api('/attendance/manual',{method:'POST',body:JSON.stringify(body)});
+  if(r.error)return alert(r.error);
+  closeAttEdit();if($('m_dt').value!==$('dt').value)$('dt').value=$('m_dt').value;loadAtt();
+}
+async function loadAtt(){const r=await api('/attendance?date='+$('dt').value);if(!Array.isArray(r)){$('attStats').innerHTML='';return $('attT').innerHTML='<tr><td><div class="errbox">'+esc(r.error||'Could not load')+'</div></td></tr>'}
+attRows=r;const pr=r.filter(x=>x.check_in_at).length,mk=canMark();$('attStats').innerHTML=`<div class="stat"><b>${r.length}</b><span>Employees</span></div><div class="stat"><b>${pr}</b><span>Present</span></div><div class="stat"><b>${r.length-pr}</b><span>Absent / not in</span></div>`;
+$('attT').innerHTML='<tr><th>Code</th><th>Name</th><th>Status</th><th>In</th><th>Out</th><th>Distance</th><th>Selfie</th>'+(mk?'<th></th>':'')+'</tr>'+(r.map(x=>`<tr><td>${esc(x.emp_code)}</td><td>${esc(x.name)}${x.is_field_staff?' <span class="badge b-n">Field</span>':''}${x.marked_by_name||x.manual_note?`<div class="muted"><small>${x.marked_by_name?'Updated by '+esc(x.marked_by_name):''}${x.manual_note?(x.marked_by_name?' · ':'')+esc(x.manual_note):''}</small></div>`:''}</td><td>${x.check_in_at?(x.status==='wfh'?'<span class="badge b-ok">WFH</span>':x.status==='field'?'<span class="badge b-ok">Field sales</span>':'<span class="badge b-ok">Present</span>'):'<span class="badge b-n">Absent</span>'}</td><td>${tm(x.check_in_at)}</td><td>${tm(x.check_out_at)}</td><td>${x.check_in_distance_m!=null?x.check_in_distance_m+' m':'-'}</td><td>${x.check_in_selfie_url?`<a href="${x.check_in_selfie_url}" target="_blank">In</a> `:''}${x.check_out_selfie_url?`<a href="${x.check_out_selfie_url}" target="_blank">Out</a>`:''}${!x.check_in_selfie_url&&!x.check_out_selfie_url?'-':''}</td>${mk?`<td><button class="${x.check_in_at?'sec':''}" onclick="openAttEdit(${x.emp_id})">${x.check_in_at?'Update':'Mark present'}</button></td>`:''}</tr>`).join('')||'<tr><td colspan="'+(mk?8:7)+'" class="muted">No employees.</td></tr>')}
+async function loadEmp(){const r=await api('/employees');if(!Array.isArray(r))return;emps=r;fillSel();
+$('empT').innerHTML='<tr><th>Code</th><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Field</th></tr>'+r.map(x=>`<tr><td>${esc(x.emp_code)}</td><td>${esc(x.name)}${x.active===false?' <span class="badge b-bad">Deactivated</span>':''}</td><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${esc(x.department||'')}</td><td>${x.is_field_staff?'Yes':''}</td></tr>`).join('')}
+let map,layer,timer,routeMode=false;
+function initMap(){if(map)return;map=L.map('map').setView([28.47,77.5],11);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);layer=L.layerGroup().addTo(map)}
+function startLive(){initMap();setTimeout(()=>{map.invalidateSize();loadLive()},100);clearInterval(timer);timer=setInterval(()=>{if(!routeMode)loadLive()},15000)}
+function stopLive(){clearInterval(timer)}
+const photoCache={},addrCache={},pend={};let geoChain=Promise.resolve();
+const shortAddr=n=>String(n).split(', ').slice(0,4).join(', ');
+// Current place of a point, from OpenStreetMap (one request per second at most, results are remembered)
+function place(lat,lng){const k=(+lat).toFixed(4)+','+(+lng).toFixed(4);if(addrCache[k])return Promise.resolve(addrCache[k]);if(pend[k])return pend[k];
+pend[k]=geoChain=geoChain.then(async()=>{let a=null;try{const j=await(await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=en&lat='+lat+'&lon='+lng)).json();a=j&&j.display_name?shortAddr(j.display_name):null;if(a)addrCache[k]=a}catch(e){}
+await new Promise(r=>setTimeout(r,1100));delete pend[k];return a});return pend[k]}
+const photoOf=x=>{const c=photoCache[x.id];if(x.photo_url&&(!c||Date.now()-c.at>45*60000))photoCache[x.id]={url:x.photo_url,at:Date.now()};return photoCache[x.id]&&photoCache[x.id].url};
+const avatar=(x,sz)=>{const u=photoOf(x);return u?`<img src="${u}" style="width:${sz}px;height:${sz}px;border-radius:50%;object-fit:cover;vertical-align:middle">`:`<span style="display:inline-flex;width:${sz}px;height:${sz}px;border-radius:50%;background:#0b6c8f;color:#fff;align-items:center;justify-content:center;font-weight:700;vertical-align:middle">${esc((x.name||'?')[0].toUpperCase())}</span>`};
+const ago=m=>m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago';
+const tipHtml=(x,mins,addr)=>`<div style="min-width:190px"><b>${esc(x.name)}</b>${x.designation?'<br><span style="color:#667">'+esc(x.designation)+'</span>':''}<br>&#128205; ${addr?esc(addr):'<i>Finding the place...</i>'}<br><small style="color:#667">Last seen ${ago(mins)}</small></div>`;
+async function loadLive(){routeMode=false;$('routeInfo').textContent='';const r=await api('/tracking/live');if(!Array.isArray(r))return;layer.clearLayers();
+const now=Date.now();r.forEach(x=>{const mins=Math.round((now-new Date(x.recorded_at))/60000),fresh=mins<=10,u=photoOf(x);
+const icon=L.divIcon({className:'pin'+(fresh?'':' old'),html:`<div class="pinimg">${u?`<img src="${u}">`:esc((x.name||'?')[0].toUpperCase())}</div>`,iconSize:[46,54],iconAnchor:[23,54]});
+const m=L.marker([x.lat,x.lng],{icon}).addTo(layer);m.bindTooltip(tipHtml(x,mins,addrCache[(+x.lat).toFixed(4)+','+(+x.lng).toFixed(4)]),{direction:'top',offset:[0,-52],className:'livetip'});
+m.on('tooltipopen',()=>place(x.lat,x.lng).then(a=>{m.setTooltipContent(tipHtml(x,mins,a||'Place not available'))}))});
+if(r.length)map.fitBounds(r.map(x=>[x.lat,x.lng]),{padding:[60,60],maxZoom:16});
+$('liveT').innerHTML='<tr><th>Employee</th><th>Current place</th><th>Last seen</th><th></th></tr>'+(r.length?r.map(x=>`<tr><td>${avatar(x,34)} &nbsp;${esc(x.name)}<div class="muted"><small>${esc(x.emp_code||'')}${x.designation?' · '+esc(x.designation):''}</small></div></td><td id="pl_${x.id}" class="muted">Finding the place...</td><td>${new Date(x.recorded_at).toLocaleString()}</td><td><button onclick="showRoute(${x.id})">Show route</button></td></tr>`).join(''):'<tr><td colspan="4" class="muted">Nobody has shared a location yet. Field staff share it from the app (Home, Duty tracking).</td></tr>');
+r.forEach(x=>place(x.lat,x.lng).then(a=>{const c=$('pl_'+x.id);if(c){c.textContent=a||'Place not available';c.classList.remove('muted')}}))}
+const kmBetween=(a,b)=>{const t=x=>x*Math.PI/180,dl=t(b[0]-a[0]),dn=t(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(t(a[0]))*Math.cos(t(b[0]))*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(h))};
+async function showRoute(id){routeMode=true;const r=await api('/tracking/route?employee_id='+id+'&date='+$('l_date').value);layer.clearLayers();
+if(!Array.isArray(r)||!r.length){$('routeInfo').textContent='No location data for this day.';return}
+const pts=r.map(p=>[p.lat,p.lng]);let d=0;for(let i=1;i<pts.length;i++){const k=kmBetween(pts[i-1],pts[i]);if(k>0.02)d+=k}
+L.polyline(pts,{color:'#1f3a5f',weight:4}).addTo(layer);
+L.circleMarker(pts[0],{radius:8,color:'#1a7f37',fillOpacity:.9}).addTo(layer).bindTooltip('Start '+tm(r[0].recorded_at));
+L.circleMarker(pts[pts.length-1],{radius:8,color:'#b33',fillOpacity:.9}).addTo(layer).bindTooltip('Last '+tm(r[r.length-1].recorded_at));
+map.fitBounds(pts,{padding:[40,40]});$('routeInfo').textContent=r.length+' points, approx. '+d.toFixed(1)+' km'}
+let emps=[],offs=[],offId=null;
+function fillSel(){$('s_emp').innerHTML=emps.filter(x=>x.role!='admin').map(x=>`<option value="${x.id}">${x.emp_code} - ${x.name}</option>`).join('');loadSal()}
+async function loadSal(){const id=$('s_emp').value;if(!id)return;const r=await api('/salary/'+id);
+$('s_basic').value=r.basic||0;$('s_hra').value=r.hra||0;$('s_allow').value=r.allowances||0;$('s_pt').value=r.professional_tax||0;$('s_tds').value=r.tds||0;$('s_pf').checked=r.pf_applicable!==false;$('s_esi').checked=!!r.esi_applicable}
+async function saveSal(){const r=await api('/salary/'+$('s_emp').value,{method:'PUT',body:JSON.stringify({basic:+$('s_basic').value,hra:+$('s_hra').value,allowances:+$('s_allow').value,professional_tax:+$('s_pt').value,tds:+$('s_tds').value,pf_applicable:$('s_pf').checked,esi_applicable:$('s_esi').checked})});alert(r.error||'Saved')}
+async function runPay(){const month=$('p_month').value;if(!month)return alert('Select a month');const r=await api('/payroll/run',{method:'POST',body:JSON.stringify({month})});if(r.error)return alert(r.error);showPay()}
+async function showPay(){const r=await api('/payroll?month='+$('p_month').value);if(!Array.isArray(r))return;
+const net=r.reduce((a,x)=>a+ +x.net,0),gross=r.reduce((a,x)=>a+ +x.gross,0);
+$('payStats').innerHTML=r.length?`<div class="stat"><b>${r.length}</b><span>Payslips</span></div><div class="stat"><b>${gross.toLocaleString('en-IN',{maximumFractionDigits:0})}</b><span>Total gross</span></div><div class="stat"><b>${net.toLocaleString('en-IN',{maximumFractionDigits:0})}</b><span>Total net pay</span></div>`:'';
+$('payT').innerHTML='<tr><th>Code</th><th>Name</th><th>Paid days</th><th>Gross</th><th>Deductions</th><th>Net pay</th><th></th></tr>'+(r.map(x=>`<tr><td>${esc(x.emp_code)}</td><td>${esc(x.name)}</td><td>${x.paid_days}/${x.month_days}</td><td>${x.gross}</td><td>${(+x.pf+ +x.esi+ +x.professional_tax+ +x.tds).toFixed(2)}</td><td><b>${x.net}</b></td><td><a target="_blank" href="/payslip.html?id=${x.id}">Payslip</a></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No payslips for this month yet. Click Generate.</td></tr>')}
+let LV=[];
+async function loadLv(){const r=await api('/leaves');if(!Array.isArray(r))return;LV=r;drawLv()}
+function drawLv(){const F=[['all','All'],['pending','Pending'],['approved','Approved'],['rejected','Rejected']],L=LV.filter(x=>lvF==='all'||x.status===lvF);
+$('lvPills').innerHTML=F.map(([k,l])=>`<a class="pill ${k===lvF?'on':''}" href="#lv" onclick="lvF='${k}';drawLv();return false">${l} <b>${LV.filter(x=>k==='all'||x.status===k).length}</b></a>`).join('');
+$('lvT').innerHTML='<tr><th>Employee</th><th>From</th><th>To</th><th>Reason</th><th>Status</th><th></th></tr>'+(L.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.from_date)}</td><td>${esc(x.to_date)}</td><td>${esc(x.reason||'')}</td><td>${badge(x.status.charAt(0).toUpperCase()+x.status.slice(1))}</td><td>${x.status=='pending'?`<button onclick="setLv(${x.id},'approved')">Approve</button><button class="danger" onclick="setLv(${x.id},'rejected')">Reject</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">No leave requests here.</td></tr>')}
+async function setLv(id,s){await api('/leaves/'+id,{method:'PUT',body:JSON.stringify({status:s})});loadLv()}
+async function loadOff(){const r=await api('/offices');if(!Array.isArray(r)){$('offT').innerHTML='<tr><td><div class="errbox">'+esc(r.error||'Could not load')+'</div></td></tr>';return}offs=r;
+const seen={},dupe=r.some(x=>{const k=(x.name+'|'+x.lat+'|'+x.lng).toLowerCase();return seen[k]?true:(seen[k]=1,false)});$('offClean').classList.toggle('hide',!dupe);
+$('offT').innerHTML='<tr><th>ID</th><th>Name</th><th>Latitude</th><th>Longitude</th><th>Radius</th><th>Employees</th><th></th></tr>'+(r.map(x=>`<tr${x.id==offId?' style="background:#eaf6fa"':''}><td>${x.id}</td><td>${esc(x.name)}</td><td>${x.lat}</td><td>${x.lng}</td><td>${x.radius_m}m</td><td>${x.employees}</td><td><button onclick="editOff(${x.id})">Edit</button><button class="danger" onclick="delOff(${x.id})">Delete</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No offices yet.</td></tr>')}
+function resetOff(){offId=null;$('o_name').value='';$('o_ll').value='';$('o_rad').value=50;$('offTitle').firstChild.textContent='Add office';$('offBtn').textContent='Add office';$('offBanner').classList.add('hide');$('offCancel').classList.add('hide');loadOff()}
+function editOff(id){const o=offs.find(x=>x.id==id);offId=id;$('o_name').value=o.name;$('o_ll').value=o.lat+', '+o.lng;$('o_rad').value=o.radius_m;
+$('offTitle').firstChild.textContent='Edit office';$('offBtn').textContent='Update office';$('offBanner').textContent='Editing "'+o.name+'" (ID '+o.id+'). Saving changes this office, it does not add a new one.';$('offBanner').classList.remove('hide');$('offCancel').classList.remove('hide');loadOff();$('offTitle').scrollIntoView({behavior:'smooth',block:'start'})}
+async function saveOff(){const [lat,lng]=$('o_ll').value.split(',').map(s=>parseFloat(s));if(isNaN(lat)||isNaN(lng))return alert('Enter coordinates like 28.4744, 77.5040');
+const body=JSON.stringify({name:$('o_name').value,lat,lng,radius_m:+$('o_rad').value||50});
+const r=await api(offId?'/offices/'+offId:'/offices',{method:offId?'PUT':'POST',body});if(r.error)return alert(r.error);resetOff()}
+function useHere(){if(!navigator.geolocation)return alert('This browser cannot give your location');$('hereBtn').textContent='Getting location...';
+navigator.geolocation.getCurrentPosition(p=>{$('hereBtn').textContent='Use my current location';$('o_ll').value=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6);
+alert('Location filled in (accuracy about '+Math.round(p.coords.accuracy)+' m). A laptop location can be off by a few hundred metres; for the exact spot set it from the phone app (Profile > Office location) while standing in the office. Press the save button to keep it.')},
+e=>{$('hereBtn').textContent='Use my current location';alert('Could not get location: '+e.message+'. Allow location for this site in the browser.')},{enableHighAccuracy:true,timeout:15000})}
+async function delOff(id){const o=offs.find(x=>x.id==id);if(!confirm('Delete office "'+o.name+'" (ID '+id+')?'))return;const r=await api('/offices/'+id,{method:'DELETE'});if(r.error)return alert(r.error);if(offId==id)offId=null;resetOff()}
+async function cleanOff(){if(!confirm('Remove copies of the same office (same name and place)? Employees are moved to the oldest copy.'))return;const r=await api('/offices/cleanup',{method:'POST'});if(r.error)return alert(r.error);alert(r.removed+' duplicate office(s) removed.');resetOff()}
+if(T)init();
+</script><script src="/shell.js"></script></body></html>

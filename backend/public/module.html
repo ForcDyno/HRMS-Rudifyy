@@ -1,0 +1,57 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Module</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/ui.css"></head><body>
+<header><b id="ttl">Loading...</b><a href="/dashboard.html">&larr; Dashboard</a></header><main>
+<div class="card" id="formCard" style="display:none"><h3 id="ft"></h3><div class="row" id="form"></div><p><button onclick="save()">Save</button><button class="sec" onclick="cancel()">Cancel</button></p></div>
+<div class="card"><button id="newBtn" onclick="newRow()" style="display:none">+ New</button><table id="t"></table></div></main><script>
+const T=localStorage.t||'',$=i=>document.getElementById(i),name=new URLSearchParams(location.search).get('m');
+const api=(p,o={})=>fetch('/api'+p,{...o,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T}}).then(r=>r.json());
+let meta,rows=[],refs={},editRow=null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const loc=iso=>{const d=new Date(iso);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+function show(f,r){if(f.t==='file')return r[f.k+'_url']?`<a href="${r[f.k+'_url']}" target="_blank">View document</a>`:'<span class="muted">None</span>';let v=f.t==='ref'?r[f.k+'_label']:r[f.k];if(v==null||v==='')return '';if(f.t==='bool')return v?'Yes':'No';if(f.t==='datetime')return new Date(v).toLocaleString();if(f.t==='select'&&['status','stage','priority'].includes(f.k))return badge(v,name);return esc(v)}
+async function load(){meta=await api('/m/'+name+'/meta');
+if(meta.error){$('ttl').textContent='Not available';return document.body.insertAdjacentHTML('beforeend','<p style="padding:20px">'+esc(meta.error)+' - please log in from the <a href="/">admin panel</a> first.</p>')}
+$('ttl').textContent=meta.title;document.title=meta.title;$('newBtn').style.display=meta.canCreate?'inline-block':'none';
+refs=meta.canManage?await api('/m/'+name+'/refs'):{};rows=await api('/m/'+name);render()}
+function render(){const canEdit=r=>meta.canManage||meta.ownerEdit.length>0;
+const files=meta.fields.filter(f=>f.t==='file'),multi=files.length>1,cols=multi?meta.fields.filter(f=>f.t!=='file'):meta.fields;
+const docsCell=r=>{const got=files.filter(f=>r[f.k+'_url']),miss=files.filter(f=>!r[f.k+'_url']);
+const bc=got.length===files.length?'b-ok':got.length?'b-warn':'b-bad';
+return `<div style="margin-bottom:5px"><span class="badge ${bc}">${got.length} / ${files.length} uploaded</span></div>`+
+(got.length?`<div style="margin-bottom:4px"><small><b>Received:</b></small> `+got.map(f=>`<a href="${r[f.k+'_url']}" target="_blank" style="display:inline-block;margin:2px 8px 2px 0;font-size:13px">${esc(f.l)}</a>`).join('')+'</div>':'')+
+(miss.length?`<div><small class="muted"><b>Pending (${miss.length}):</b> ${miss.map(f=>esc(f.l)).join(', ')}</small></div>`:'')};
+$('t').innerHTML='<tr>'+cols.map(f=>`<th>${esc(f.l)}</th>`).join('')+(multi?'<th>Documents</th>':'')+'<th>Added by</th><th></th></tr>'+rows.map(r=>'<tr>'+cols.map(f=>`<td>${show(f,r)}</td>`).join('')+(multi?`<td>${docsCell(r)}</td>`:'')+`<td>${esc(r.created_by_name||'')}</td><td>`+
+(canEdit(r)?`<button onclick="edit(${r.id})">Edit</button>`:'')+(meta.canManage?`<button class="sec" onclick="del(${r.id})">Delete</button>`:'')+
+meta.actions.filter(a=>r[a.whenField]===a.whenValue).map(a=>`<button onclick="act(${r.id},'${a.path}')">${esc(a.label)}</button>`).join('')+
+(r._actions||[]).map(a=>`<button class="${a==='reject'?'danger':''}" onclick="flow(${r.id},'${a}')">${{approve:'Approve',reject:'Reject',pay:'Mark paid'}[a]}</button>`).join('')+'</td></tr>').join('')}
+function formFields(){return (editRow?meta.fields.filter(f=>meta.canManage||meta.ownerEdit.includes(f.k)):meta.fields.filter(f=>meta.canManage||(!f.manageOnly&&!f.ownerSet))).filter(f=>!f.system)}
+function input(f,v){const id='f_'+f.k,L=`<label>${esc(f.l)}${f.req?' *':''}`;
+if(f.t==='textarea')return `${L}<textarea id="${id}" rows="3">${v==null?'':esc(v)}</textarea></label>`;
+if(f.t==='bool')return `${L}<input type="checkbox" id="${id}" ${v?'checked':''} style="width:20px;height:20px"></label>`;
+if(f.t==='select')return `${L}<select id="${id}"><option value=""></option>${f.options.map(o=>`<option ${v===o||(v==null&&f.default===o)?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
+if(f.t==='ref'){const list=refs[f.ref]||[];return `${L}<select id="${id}"><option value=""></option>${list.map(x=>`<option value="${x.id}" ${v==x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`}
+if(f.t==='file')return `${L}<input id="${id}" type="file" accept="image/*,application/pdf">${editRow&&editRow[f.k+'_url']?`<small><a href="${editRow[f.k+'_url']}" target="_blank">Current document</a>. Choose a file only to replace it.</small>`:'<small class="muted">Photo (JPG/PNG/WebP) or PDF, up to 5 MB.</small>'}</label>`;
+const type={number:'number',date:'date',time:'time',datetime:'datetime-local'}[f.t]||'text';
+const val=v==null?(f.default!=null?f.default:''):(f.t==='datetime'?loc(v):v);return `${L}<input id="${id}" type="${type}" ${f.t==='number'?'step="any"':''} value="${esc(val)}"></label>`}
+function openForm(title){$('ft').textContent=title;const ff=formFields(),non=ff.filter(f=>f.t!=='file'),fls=ff.filter(f=>f.t==='file');
+$('form').innerHTML=non.map(f=>input(f,editRow?editRow[f.k]:undefined)).join('')+(fls.length>1?'<div style="grid-column:1/-1;margin-top:6px;padding-top:10px;border-top:1px solid var(--line)"><b>Documents</b> <small class="muted">(Photo or PDF, max 5 MB each — upload whichever are ready)</small></div>':'')+fls.map(f=>input(f,editRow?editRow[f.k]:undefined)).join('');$('formCard').style.display='block';scrollTo(0,0)}
+function newRow(){editRow=null;openForm('New '+meta.title)}
+function edit(id){editRow=rows.find(r=>r.id==id);openForm('Edit')}
+function cancel(){editRow=null;$('formCard').style.display='none'}
+async function save(){if(window._sv)return;window._sv=true;try{await doSave()}finally{window._sv=false}}
+async function doSave(){const fd=new FormData();
+if(editRow&&editRow.updated_at)fd.append('_v',editRow.updated_at);
+for(const f of formFields()){const el=$('f_'+f.k);if(!el)continue;
+if(f.t==='file'){if(el.files[0])fd.append(f.k,el.files[0]);else if(f.req&&!editRow)return alert(f.l+' is required. Please attach a photo or PDF.');continue}
+let v=f.t==='bool'?el.checked:el.value;if(f.t==='datetime'&&v)v=new Date(v).toISOString();if(f.t!=='bool'&&v==='')continue;fd.append(f.k,v)}
+const r=await fetch('/api/m/'+name+(editRow?'/'+editRow.id:''),{method:editRow?'PUT':'POST',headers:{Authorization:'Bearer '+T},body:fd}).then(r=>r.json()).catch(()=>({error:'Could not save'}));
+if(r.error){alert(r.error);if(/Someone else/.test(r.error)){cancel();load()}return}cancel();load()}
+async function del(id){if(!confirm('Delete this record?'))return;const r=await api('/m/'+name+'/'+id,{method:'DELETE'});if(r.error)return alert(r.error);load()}
+async function flow(id,a){let remarks='';
+if(a==='reject'){remarks=(prompt('Reason for rejecting (the employee will see this):')||'').trim();if(!remarks)return alert('A reason is required to reject.')}
+else if(a==='approve'){const x=prompt('Remarks (optional):');if(x===null)return;remarks=x.trim()}
+else if(!confirm('Mark this expense as paid?'))return;
+const r=await api('/m/'+name+'/'+id+'/'+a,{method:'POST',body:JSON.stringify({remarks})});if(r.error){alert(r.error);load();return}alert(r.message||'Done');load()}
+async function act(id,path){const r=await api('/m/'+name+'/'+id+path,{method:'POST',body:'{}'});alert(r.error||r.message||'Done');load()}
+load();</script><script src="/shell.js"></script></body></html>

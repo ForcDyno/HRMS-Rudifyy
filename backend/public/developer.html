@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Developer: access limits</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ui.css">
+<style>body{background:var(--bg)}.wrap{max-width:560px;margin:40px auto;padding:0 16px}.wrap input{width:100%;margin:6px 0 14px}.wrap label{font-weight:600;color:var(--ink)}</style></head><body>
+<div class="wrap">
+<div class="card"><h3>Developer: access limits for this company</h3>
+<p class="muted">Only the software provider uses this page. It sets how many admin and HR accounts this company may have. The company's main admin then gives that access to employees under Access and roles.</p>
+<label for="key">Developer key</label><input id="key" type="password" placeholder="DEVELOPER_KEY from the server .env file" autocomplete="off">
+<button onclick="load()">Open</button><p id="err" style="color:var(--bad);margin-top:10px"></p></div>
+<div class="card hide" id="form"><h3>Limits</h3>
+<label for="la">Admin accounts allowed (including the main admin)</label><input id="la" type="number" min="1" max="1000">
+<label for="lh">HR accounts allowed</label><input id="lh" type="number" min="0" max="1000">
+<p class="muted" id="used"></p><button onclick="save()">Save limits</button><span id="ok" style="color:var(--ok);font-weight:600"></span></div>
+</div>
+<script>
+const $=i=>document.getElementById(i);
+const call=(m,b)=>fetch('/api/developer/limits',{method:m,headers:{'Content-Type':'application/json','x-developer-key':$('key').value},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
+function show(d){$('la').value=d.limits.admin;$('lh').value=d.limits.hr;$('used').textContent='Currently active: '+d.used.admin+' admin, '+d.used.hr+' HR. A limit cannot be lowered below the number already active.';$('form').classList.remove('hide')}
+async function load(){$('err').textContent='';const d=await call('GET');if(d.error){$('form').classList.add('hide');return $('err').textContent=d.error}show(d)}
+async function save(){$('ok').textContent='';$('err').textContent='';const d=await call('PUT',{admin:$('la').value,hr:$('lh').value});if(d.error)return $('err').textContent=d.error;$('ok').textContent=' Saved';load()}
+</script></body></html>

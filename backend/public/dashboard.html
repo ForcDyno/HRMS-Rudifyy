@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ui.css"></head><body>
+<div class="hero"><div><h2 id="hi">Hello</h2><p id="date"></p><div class="legend" id="legend"></div></div>
+<div class="ring" id="ring"><div class="hole"><div><b id="pct">0%</b><span>present today</span></div></div></div></div>
+<div class="kpis" id="kpis"></div>
+<div class="g2">
+<div class="card"><h3>Waiting for you</h3><div class="todo" id="attn">Loading...</div></div>
+<div class="card"><h3>People by department</h3><div id="dep"></div></div></div>
+<div class="g2">
+<div class="card"><h3>Upcoming holidays</h3><div id="hol"></div></div>
+<div class="card"><h3>Latest announcements</h3><div id="ann"></div></div></div>
+<div class="g2">
+<div class="card"><h3>Hiring</h3><p id="hire" class="muted"></p><a href="/module.html?m=jobs">Job postings</a> &nbsp;&nbsp; <a href="/module.html?m=candidates">Candidates</a></div>
+<div class="card"><h3>Bank transfer file</h3><p class="muted">Net salaries with bank details for a month. Generate payroll first.</p><input type="month" id="bm"><button onclick="bank()">Download CSV</button></div></div>
+<script>
+const T=localStorage.t||'',$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api=p=>fetch('/api'+p,{headers:{Authorization:'Bearer '+T}}).then(async r=>{try{return await r.json()}catch(e){return{error:'The server sent an unexpected reply ('+r.status+'). Restart the backend with "npm start" so the latest version runs.'}}}).catch(()=>({error:'Cannot reach the server.'}));
+const now=new Date(),h=now.getHours();let nm='';try{nm=(JSON.parse(atob(T.split('.')[1])).name||'').split(' ')[0]}catch(e){}
+$('hi').textContent=(h<12?'Good morning':h<17?'Good afternoon':'Good evening')+(nm?', '+nm:'');
+$('date').textContent=now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+$('bm').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+(async()=>{const s=await api('/dashboard');
+if(s.error||typeof s.employees!=='number'){const msg=s.error==='Login required'||s.error==='Not allowed'?'Please <a href="/">log in</a> with an admin, HR or manager account.':esc(s.error||'The dashboard could not load.');
+ $('attn').innerHTML='<div class="errbox">'+msg+'</div>';$('pct').textContent='-';$('legend').innerHTML='<span>Numbers could not load.</span>';
+ $('kpis').innerHTML='';$('dep').innerHTML='<div class="empty">-</div>';$('hol').innerHTML='<div class="empty">-</div>';$('ann').innerHTML='<div class="empty">-</div>';return}
+const n=v=>Number(v)||0,tot=Math.max(1,n(s.employees));
+const seg=[['In office',n(s.in_office),'#ffffff','office'],['Working from home',n(s.wfh_today),'#7fe0f2','wfh'],['Field sales',n(s.field_today),'#a78bfa','field'],['On leave',n(s.on_leave),'#ffc857','leave'],['Not checked in',n(s.not_checked_in),'rgba(255,255,255,.25)','not_in']];
+let acc=0;const stops=seg.map(x=>{const a=acc,b=acc+x[1]/tot*100;acc=b;return `${x[2]} ${a}% ${b}%`});
+$('ring').style.background=`conic-gradient(${stops.join(',')||'rgba(255,255,255,.25) 0 100%'})`;
+$('pct').textContent=Math.min(100,n(s.percent))+'%';
+$('legend').innerHTML=seg.map(x=>`<a href="/today.html?f=${x[3]}"><span><i style="background:${x[2]}"></i>${x[0]} <b>${x[1]}</b></span></a>`).join('')+(s.off_today?`<span class="offpill">Today: ${esc(s.off_reason)}</span>`:'');
+const K=(t,ic,v,l,href)=>`<a class="kpi t-${t}" href="${href}"><div class="ico">${hrIcon(ic)}</div><div><b>${n(v)}</b><span>${l}</span></div></a>`;
+$('kpis').innerHTML=K('blue','users',s.employees,'Active employees','/staff.html?f=active')+K('teal','clock',s.present,'Present today','/today.html?f=present')+K('amber','calendar',s.on_leave,'On leave today','/today.html?f=leave')+K('rose','buoy',s.open_tickets,'Open helpdesk tickets','/module.html?m=helpdesk');
+const items=[[s.pending_leaves,'Leave requests to review','/#lv'],[s.pending_wfh,'WFH requests to review','/policy.html'],[s.pending_expenses,'Expenses to approve','/module.html?m=expenses'],
+[s.open_tickets,'Open helpdesk tickets','/module.html?m=helpdesk'],[s.pending_resignations,'Resignations to process','/module.html?m=resignations']].filter(x=>n(x[0])>0);
+$('attn').innerHTML=items.length?items.map(x=>`<a href="${x[2]}"><span>${x[1]}</span><span class="n">${n(x[0])}</span></a>`).join(''):`<div class="done">${hrIcon('tasks')}<span>Nothing is waiting. You are all caught up.</span></div>`;
+const deps=Array.isArray(s.departments)?s.departments:[],mx=Math.max(1,...deps.map(x=>n(x.c)));
+$('dep').innerHTML=deps.length?deps.map(x=>`<a class="hbar" style="text-decoration:none;color:inherit" href="/staff.html?f=active&q=${encodeURIComponent(x.name)}"><span class="lab" title="${esc(x.name)}">${esc(x.name)}</span><span class="trk"><i style="width:${n(x.c)/mx*100}%"></i></span><b>${n(x.c)}</b></a>`).join(''):'<div class="empty">No employees yet.</div>';
+const mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],hols=Array.isArray(s.holidays)?s.holidays:[],anns=Array.isArray(s.announcements)?s.announcements:[];
+$('hol').innerHTML=hols.length?hols.map(x=>{const d=new Date(x.d+'T00:00:00');return `<div class="li"><div class="dt"><b>${d.getDate()}</b><span>${mon[d.getMonth()]}</span></div><div>${esc(x.name)}</div></div>`}).join(''):'<div class="empty">No upcoming holidays. Add them under Holidays and weekly off.</div>';
+$('ann').innerHTML=anns.length?anns.map(x=>`<a class="li" style="text-decoration:none;color:inherit" href="/module.html?m=announcements"><div class="dt"><b>${x.d.slice(8)}</b><span>${mon[+x.d.slice(5,7)-1]}</span></div><div>${esc(x.title)}</div></a>`).join(''):'<div class="empty">No announcements yet.</div>';
+$('hire').textContent=n(s.open_jobs)+' open job'+(n(s.open_jobs)==1?'':'s')+' and '+n(s.active_candidates)+' candidate'+(n(s.active_candidates)==1?'':'s')+' in the pipeline.'})();
+async function bank(){const m=$('bm').value,r=await fetch('/api/payroll/bank-report?month='+m,{headers:{Authorization:'Bearer '+T}});
+if(!r.ok)return alert((await r.json()).error||'Could not download');const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='bank-transfer-'+m+'.csv';a.click()}
+</script><script src="/shell.js"></script></body></html>

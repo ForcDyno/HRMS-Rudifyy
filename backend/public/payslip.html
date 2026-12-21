@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Payslip</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font-family:system-ui,sans-serif;max-width:700px;margin:20px auto;padding:0 14px}
+table{width:100%;border-collapse:collapse;margin:12px 0}td,th{border:1px solid #ccc;padding:8px;text-align:left}
+.r{text-align:right}h2,h3{margin:4px 0}button{padding:8px 16px}@media print{button{display:none}}</style></head><body>
+<div id="c">Loading...</div><script>
+const id=new URLSearchParams(location.search).get('id');
+fetch('/api/payslip/'+id,{headers:{Authorization:'Bearer '+localStorage.t}}).then(r=>r.json()).then(p=>{
+if(p.error)return document.getElementById('c').textContent=p.error;
+const m=n=>'Rs. '+Number(n).toFixed(2), row=(a,b)=>`<tr><td>${a}</td><td class="r">${m(b)}</td></tr>`;
+document.getElementById('c').innerHTML=`<h2>Payslip - ${p.month}</h2><p><b>${p.name}</b> (${p.emp_code})<br>${p.designation||''} ${p.department||''}<br>Paid days: ${p.paid_days} / ${p.month_days}</p>
+<table><tr><th>Earnings</th><th class="r">Amount</th></tr>${row('Basic',p.basic)}${row('HRA',p.hra)}${row('Allowances',p.allowances)}${row('Bonus / incentive / overtime',p.bonus||0)}${row('<b>Gross</b>',p.gross)}</table>
+<table><tr><th>Deductions</th><th class="r">Amount</th></tr>${row('PF',p.pf)}${row('ESI',p.esi)}${row('Professional Tax',p.professional_tax)}${row('TDS',p.tds)}${row('Other deductions',p.other_deductions||0)}</table>
+<h3>Net Pay: ${m(p.net)}</h3><button onclick="print()">Print / Save as PDF</button>`});
+</script></body></html>

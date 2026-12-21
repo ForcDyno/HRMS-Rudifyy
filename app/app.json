@@ -1,0 +1,64 @@
+{
+  "expo": {
+    "name": "Rudifyy",
+    "slug": "rudifyy-hrms",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0f1d57"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose your profile photo from your gallery",
+          "cameraPermission": "Take your profile photo"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Camera is needed to take your attendance selfie"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Location is needed for attendance and field tracking",
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ]
+    ],
+    "android": {
+      "package": "com.rudifyy.hrms",
+      "versionCode": 1,
+      "permissions": [
+        "CAMERA",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0f1d57"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.rudifyy.hrms",
+      "buildNumber": "1",
+      "infoPlist": {
+        "UIBackgroundModes": ["location"],
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "hrms"
+  }
+}

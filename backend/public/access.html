@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Access and roles</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ui.css"></head><body>
+<div id="msg"></div>
+<div class="quota" id="quota"></div>
+<div class="card"><h3>Give access</h3>
+<p class="muted">Pick an existing employee and the access they should get. HR can manage people, leave, payroll and all modules. Admin can do everything except give admin access (only the main admin can).</p>
+<div class="inline"><select id="who"></select><select id="newrole"></select><button id="give" onclick="give()">Give access</button></div></div>
+<div class="card"><h3>People with access</h3><table id="t"></table></div>
+<script>
+const T=localStorage.t||'',$=i=>document.getElementById(i),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api=(p,o={})=>fetch('/api'+p,{...o,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T}}).then(async r=>{try{return await r.json()}catch(e){return{error:'The server sent an unexpected reply ('+r.status+'). Restart the backend with "npm start" so the latest version runs.'}}}).catch(()=>({error:'Cannot reach the server.'}));
+const LBL={admin:'Admins',hr:'HR accounts'};let D=null,emps=[];
+async function load(){
+  const [a,e]=await Promise.all([api('/access'),api('/employees')]);
+  if(a.error){$('msg').innerHTML='<div class="note warn">'+esc(a.error==='Not allowed'?'Only an admin can open this page.':a.error)+' <a href="/">Log in</a></div>';document.querySelectorAll('.card,.quota').forEach(x=>x.classList.add('hide'));return}
+  D=a;emps=Array.isArray(e)?e:[];
+  $('msg').innerHTML=D.is_owner?'':'<div class="note">You are an admin, not the main admin. You can give or remove HR access. Only the main admin can give or remove admin access.</div>';
+  $('quota').innerHTML=['admin','hr'].map(r=>{const used=D.used[r],lim=D.limits[r],left=Math.max(0,lim-used);
+    return `<div class="card"><div class="muted">${LBL[r]}${r==='admin'?' (including the main admin)':''}</div><div class="big">${used} <small>of ${lim} used</small></div>
+    <div class="meter ${used>=lim?'full':''}"><i style="width:${lim?Math.min(100,used/lim*100):100}%"></i></div>
+    <small>${left?left+' more can be added':'Limit reached. Ask your software provider to increase it.'}</small></div>`}).join('');
+  const people=new Set(D.people.map(p=>p.id));
+  $('who').innerHTML='<option value="">Choose employee</option>'+emps.filter(x=>x.active&&!people.has(x.id)||x.active&&x.role==='manager').map(x=>`<option value="${x.id}">${esc(x.name)} (${esc(x.emp_code)}${x.role==='manager'?', manager':''})</option>`).join('');
+  $('newrole').innerHTML='<option value="hr">HR</option>'+(D.is_owner?'<option value="admin">Admin</option>':'')+'<option value="manager">Manager</option>';
+  $('t').innerHTML='<tr><th>Name</th><th>Email</th><th>Access</th><th>Status</th><th></th></tr>'+D.people.map(p=>{
+    const canTouch=!p.is_owner&&(p.role!=='admin'||D.is_owner);
+    return `<tr><td>${esc(p.name)}<div class="muted"><small>${esc(p.emp_code)}${p.department?' · '+esc(p.department):''}</small></div></td><td>${esc(p.email)}</td>
+    <td>${p.is_owner?'<span class="badge b-ok">Main admin</span>':badge(p.role==='hr'?'HR':p.role[0].toUpperCase()+p.role.slice(1))}</td>
+    <td>${badge(p.active?'Active':'Deactivated')}</td>
+    <td>${canTouch?`<button class="danger" onclick="take(${p.id},'${esc(p.name).replace(/'/g,'')}','${p.role}')">Remove access</button>`:''}</td></tr>`}).join('')}
+async function give(){const id=$('who').value;if(!id)return alert('Choose an employee first');
+  const r=await api('/employees/'+id,{method:'PUT',body:JSON.stringify({role:$('newrole').value})});if(r.error)return alert(r.error);load()}
+async function take(id,name,role){if(!confirm('Remove '+role+' access from '+name+'? They will become a normal employee.'))return;
+  const r=await api('/employees/'+id,{method:'PUT',body:JSON.stringify({role:'employee'})});if(r.error)return alert(r.error);load()}
+load();
+</script><script src="/shell.js"></script></body></html>
