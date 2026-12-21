@@ -676,8 +676,6 @@ flowchart LR
 | Role | Name | Contact |
 |---|---|---|
 | Product owner and main admin | digital@forcdyno.com | rudhra@forcdyno.com |
-| Lead developer | Rudhra Pratap Singh | rudhrapratapsingh.5.rs@gmail.com | (https://github.com/RUDHRAPRATAPSINGH) · 
-(https://www.linkedin.com/in/rudhrapratapsingh/) |
 | Lead developer | Rudhra Pratap Singh | rudhrapratapsingh.5.rs@gmail.com · https://github.com/RUDHRAPRATAPSINGH · [_LinkedIn_](https://www.linkedin.com/in/rudhrapratapsingh/) |
 
 **Support and bug reports:** open a GitHub issue, or write to rudhra@forcdyno.com with the screen, what you did, and the error message.
